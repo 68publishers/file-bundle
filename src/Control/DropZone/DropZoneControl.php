@@ -10,10 +10,12 @@ use Nette\HtmlStringable;
 use Nette\Http\IResponse;
 use Nette\Http\FileUpload;
 use Nette\Application\UI\Control;
+use Nette\Application\BadRequestException;
 use SixtyEightPublishers\FileBundle\Event\FileUploadEvent;
 use SixtyEightPublishers\FileBundle\Event\UploadErrorEvent;
 use SixtyEightPublishers\FileBundle\Exception\UploadException;
 use SixtyEightPublishers\FileBundle\Event\UploadCompletedEvent;
+use SixtyEightPublishers\FileBundle\Control\SecuredSignalsTrait;
 use SixtyEightPublishers\TranslationBridge\TranslatorAwareTrait;
 use SixtyEightPublishers\FileBundle\Exception\ExceptionInterface;
 use SixtyEightPublishers\TranslationBridge\TranslatorAwareInterface;
@@ -27,6 +29,7 @@ final class DropZoneControl extends Control implements TranslatorAwareInterface,
 	use TranslatorAwareTrait;
 	use EventDispatcherAwareTrait;
 	use TemplateResolverTrait;
+	use SecuredSignalsTrait;
 
 	/** @var \Nette\Http\IRequest  */
 	private $request;
@@ -69,6 +72,11 @@ final class DropZoneControl extends Control implements TranslatorAwareInterface,
 	 */
 	public function handleUpload(): void
 	{
+		# the uploaded file comes in a POST request (Dropzone), a GET request has no file
+		if (!$this->request->isMethod('POST')) {
+			throw new BadRequestException('The upload signal accepts POST requests only.', 405);
+		}
+
 		try {
 			$file = $this->request->getFile('file');
 
@@ -97,6 +105,14 @@ final class DropZoneControl extends Control implements TranslatorAwareInterface,
 	public function handleCompleted(?int $filesCount = NULL): void
 	{
 		$this->eventDispatcher->dispatch(new UploadCompletedEvent($filesCount ?? 0), UploadCompletedEvent::NAME);
+	}
+
+	/**
+	 * {@inheritdoc}
+	 */
+	protected function getSecuredSignals(): array
+	{
+		return ['upload', 'completed'];
 	}
 
 	/**
