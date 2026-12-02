@@ -27,11 +27,7 @@ trait SecuredSignalsTrait
 	public function link(string $destination, $args = []): string
 	{
 		$args = func_num_args() < 3 && is_array($args) ? $args : array_slice(func_get_args(), 1);
-		$signal = $this->resolveOwnSignal($destination);
-
-		if (NULL !== $signal && $this->isSecuredSignal($signal)) {
-			$args['_sec'] = $this->createSignalToken($signal);
-		}
+		[$destination, $args] = $this->addSignalToken($destination, $args);
 
 		return parent::link($destination, $args);
 	}
@@ -70,6 +66,32 @@ trait SecuredSignalsTrait
 		$hash = hash_hmac('sha256', static::class . '|' . $this->getUniqueId() . '|' . strtolower($signal), $key, TRUE);
 
 		return rtrim(strtr(base64_encode($hash), '+/', '-_'), '=');
+	}
+
+	/**
+	 * Adds the token to the arguments of a link to an own secured signal.
+	 * A query in the destination (`signal!?arg=1`) replaces the arguments in Nette, so it is moved into the arguments.
+	 *
+	 * @param array<string|int, mixed> $args
+	 *
+	 * @return array{string, array<string|int, mixed>}
+	 */
+	private function addSignalToken(string $destination, array $args): array
+	{
+		$signal = $this->resolveOwnSignal($destination);
+
+		if (NULL === $signal || !$this->isSecuredSignal($signal)) {
+			return [$destination, $args];
+		}
+
+		if (1 === preg_match('~^([^?#]*)\?([^#]*)(#.*)?$~', $destination, $matches)) {
+			parse_str($matches[2], $args);
+			$destination = $matches[1] . ($matches[3] ?? '');
+		}
+
+		$args['_sec'] = $this->createSignalToken($signal);
+
+		return [$destination, $args];
 	}
 
 	/**

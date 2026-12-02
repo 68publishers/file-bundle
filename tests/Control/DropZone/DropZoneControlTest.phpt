@@ -31,6 +31,31 @@ function createControl(EventDispatcher $dispatcher, array $files = [], string $m
 	return $control;
 }
 
+
+/**
+ * A presenter with the HTTP request (`_nss`: the same-site cookie of Nette, signals without it are rejected as cross-site
+ * before the handler) and the session. nette/application 3.1 has `context`, `presenterFactory` and `router` before the HTTP services,
+ * 3.2 doesn't have `context`.
+ */
+function createPresenter(): Presenter
+{
+	$presenter = new class extends Presenter {
+	};
+	$httpRequest = new Request(new UrlScript('http://localhost/'), cookies: ['_nss' => '1'], method: 'POST');
+	$primary = [
+		'context' => NULL,
+		'presenterFactory' => NULL,
+		'router' => NULL,
+		'httpRequest' => $httpRequest,
+		'httpResponse' => new Response(),
+		'session' => new Session($httpRequest, new Response()),
+	];
+	$parameters = array_map(static fn (ReflectionParameter $parameter): string => $parameter->getName(), (new ReflectionMethod(Presenter::class, 'injectPrimary'))->getParameters());
+	$presenter->injectPrimary(...array_intersect_key($primary, array_flip($parameters)));
+
+	return $presenter;
+}
+
 test('Signal `completed` without the files count', static function (): void {
 	$dispatcher = new EventDispatcher();
 	$events = [];
@@ -76,21 +101,7 @@ test('Signal `upload` accepts POST requests only', static function (): void {
 });
 
 test('Secured signals require the token of their link', static function (): void {
-	$presenter = new class extends Presenter {
-	};
-	# `_nss`: the same-site cookie of Nette, signals without it are rejected as cross-site before the handler
-	$httpRequest = new Request(new UrlScript('http://localhost/'), cookies: ['_nss' => '1'], method: 'POST');
-	# nette/application 3.1 has `context`, `presenterFactory` and `router` before the HTTP services, 3.2 doesn't have `context`
-	$primary = [
-		'context' => NULL,
-		'presenterFactory' => NULL,
-		'router' => NULL,
-		'httpRequest' => $httpRequest,
-		'httpResponse' => new Response(),
-		'session' => new Session($httpRequest, new Response()),
-	];
-	$parameters = array_map(static fn (ReflectionParameter $parameter): string => $parameter->getName(), (new ReflectionMethod(Presenter::class, 'injectPrimary'))->getParameters());
-	$presenter->injectPrimary(...array_intersect_key($primary, array_flip($parameters)));
+	$presenter = createPresenter();
 
 	$control = createControl(new EventDispatcher());
 	$presenter->addComponent($control, 'dropZone');
@@ -129,4 +140,22 @@ test('Own signals are recognized in all forms of a destination', static function
 	Assert::null($resolve('child:completed!'));
 	Assert::null($resolve('child-completed!'));
 	Assert::null($resolve('Presenter:action'));
+});
+
+test('The token is added to the arguments of links to secured signals', static function (): void {
+	$presenter = createPresenter();
+
+	$control = createControl(new EventDispatcher());
+	$presenter->addComponent($control, 'dropZone');
+
+	$add = static fn (string $destination, array $args = []): array => (fn (): array => $this->addSignalToken($destination, $args))->call($control);
+	$token = (fn (): string => $this->createSignalToken('completed'))->call($control);
+
+	Assert::same(['completed!', ['filesCount' => 2, '_sec' => $token]], $add('completed!', ['filesCount' => 2]));
+	# the query replaces the arguments in Nette, it is moved into them with the token
+	Assert::same(['completed!', ['filesCount' => '2', '_sec' => $token]], $add('completed!?filesCount=2'));
+	Assert::same(['//completed!#top', ['filesCount' => '2', '_sec' => $token]], $add('//completed!?filesCount=2#top'));
+	# not secured and not own signals are kept as they are
+	Assert::same(['render!?a=1', ['b' => 2]], $add('render!?a=1', ['b' => 2]));
+	Assert::same(['child:completed!', []], $add('child:completed!'));
 });
