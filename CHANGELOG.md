@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-02
+
+### Security
+
+- The signals of `DropZoneControl` (`upload`, `completed`) and `FileManagerControl` (`doAction`, `sort`) are protected against CSRF: their links carry a token (`_sec`, an HMAC of the component and the signal with a random key in the session) and a signal without a valid token throws `BadSignalException`. Links created by `link()` and `n:href` get the token automatically, custom JavaScript must use the URL of the link as it is.
+- The `upload` signal accepts POST requests only (`405` otherwise).
+
 ## [0.6.0] - 2026-10-28
 
 ### Added
@@ -120,7 +127,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration of `image-storage` in version `^0.5`.
 - Nette 3.
 
-[Unreleased]: https://github.com/68publishers/file-bundle/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/68publishers/file-bundle/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/68publishers/file-bundle/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/68publishers/file-bundle/compare/v0.5.7...v0.6.0
 [0.5.7]: https://github.com/68publishers/file-bundle/compare/v0.5.6...v0.5.7
 [0.5.6]: https://github.com/68publishers/file-bundle/compare/v0.5.5...v0.5.6

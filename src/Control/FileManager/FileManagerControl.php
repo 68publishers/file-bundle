@@ -18,6 +18,7 @@ use SixtyEightPublishers\FileBundle\Event\ActionSuccessEvent;
 use SixtyEightPublishers\FileBundle\Exception\UploadException;
 use SixtyEightPublishers\FileBundle\Event\ResourceCreatedEvent;
 use SixtyEightPublishers\FileBundle\Event\UploadCompletedEvent;
+use SixtyEightPublishers\FileBundle\Control\SecuredSignalsTrait;
 use SixtyEightPublishers\TranslationBridge\TranslatorAwareTrait;
 use SixtyEightPublishers\FileBundle\Exception\ExceptionInterface;
 use SixtyEightPublishers\FileBundle\Storage\DataStorageInterface;
@@ -43,6 +44,7 @@ final class FileManagerControl extends Control implements TranslatorAwareInterfa
 	use TranslatorAwareTrait;
 	use EventDispatcherAwareTrait;
 	use TemplateResolverTrait;
+	use SecuredSignalsTrait;
 
 	public const DIRECTION_TOP = 'top';
 	public const DIRECTION_BOTTOM = 'bottom';
@@ -87,6 +89,14 @@ final class FileManagerControl extends Control implements TranslatorAwareInterfa
 		$this->dropZoneControlFactory = $dropZoneControlFactory;
 		$this->transactionFactory = $transactionFactory;
 		$this->maxFileSize = MaxFileSize::getDefault();
+	}
+
+	/**
+	 * {@inheritdoc}
+	 */
+	protected function getSecuredSignals(): array
+	{
+		return ['doAction', 'sort'];
 	}
 
 	/**
