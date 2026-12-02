@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace SixtyEightPublishers\FileBundle\Tests\Control\DropZone;
 
 use Tester\Assert;
+use ReflectionMethod;
 use Nette\Http\Request;
 use Nette\Http\Session;
 use Nette\Http\Response;
+use ReflectionParameter;
 use Nette\Http\UrlScript;
 use Nette\Http\FileUpload;
 use Nette\Application\UI\Presenter;
@@ -78,7 +80,17 @@ test('Secured signals require the token of their link', static function (): void
 	};
 	# `_nss`: the same-site cookie of Nette, signals without it are rejected as cross-site before the handler
 	$httpRequest = new Request(new UrlScript('http://localhost/'), cookies: ['_nss' => '1'], method: 'POST');
-	$presenter->injectPrimary($httpRequest, new Response(), session: new Session($httpRequest, new Response()));
+	# nette/application 3.1 has `context`, `presenterFactory` and `router` before the HTTP services, 3.2 doesn't have `context`
+	$primary = [
+		'context' => NULL,
+		'presenterFactory' => NULL,
+		'router' => NULL,
+		'httpRequest' => $httpRequest,
+		'httpResponse' => new Response(),
+		'session' => new Session($httpRequest, new Response()),
+	];
+	$parameters = array_map(static fn (ReflectionParameter $parameter): string => $parameter->getName(), (new ReflectionMethod(Presenter::class, 'injectPrimary'))->getParameters());
+	$presenter->injectPrimary(...array_intersect_key($primary, array_flip($parameters)));
 
 	$control = createControl(new EventDispatcher());
 	$presenter->addComponent($control, 'dropZone');
@@ -94,10 +106,27 @@ test('Secured signals require the token of their link', static function (): void
 	# a token of another signal
 	Assert::exception(static fn () => $receive($control, 'completed', $createToken($control, 'upload')), BadSignalException::class);
 	Assert::noError(static fn () => $receive($control, 'completed', $createToken($control, 'completed')));
+	# PHP resolves the handler case-insensitively, the signal `Completed` reaches handleCompleted() too
+	Assert::exception(static fn () => $receive($control, 'Completed', NULL), BadSignalException::class);
+	Assert::noError(static fn () => $receive($control, 'COMPLETED', $createToken($control, 'completed')));
 
 	# the token is stable within the session and depends on the component
 	Assert::same($createToken($control, 'upload'), $createToken($control, 'upload'));
 	$other = createControl(new EventDispatcher());
 	$presenter->addComponent($other, 'otherDropZone');
 	Assert::notSame($createToken($control, 'upload'), $createToken($other, 'upload'));
+});
+
+test('Own signals are recognized in all forms of a destination', static function (): void {
+	$control = createControl(new EventDispatcher());
+	$resolve = static fn (string $destination): ?string => (fn (): ?string => $this->resolveOwnSignal($destination))->call($control);
+
+	Assert::same('completed', $resolve('completed!'));
+	Assert::same('completed', $resolve('completed'));
+	Assert::same('completed', $resolve('//completed!'));
+	Assert::same('completed', $resolve('completed!?filesCount=2'));
+	Assert::same('completed', $resolve('completed!#top'));
+	Assert::null($resolve('child:completed!'));
+	Assert::null($resolve('child-completed!'));
+	Assert::null($resolve('Presenter:action'));
 });

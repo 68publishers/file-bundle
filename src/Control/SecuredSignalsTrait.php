@@ -29,7 +29,7 @@ trait SecuredSignalsTrait
 		$args = func_num_args() < 3 && is_array($args) ? $args : array_slice(func_get_args(), 1);
 		$signal = $this->resolveOwnSignal($destination);
 
-		if (NULL !== $signal && in_array($signal, $this->getSecuredSignals(), TRUE)) {
+		if (NULL !== $signal && $this->isSecuredSignal($signal)) {
 			$args['_sec'] = $this->createSignalToken($signal);
 		}
 
@@ -41,7 +41,7 @@ trait SecuredSignalsTrait
 	 */
 	public function signalReceived(string $signal): void
 	{
-		if (in_array($signal, $this->getSecuredSignals(), TRUE)) {
+		if ($this->isSecuredSignal($signal)) {
 			$token = $this->getParameter('_sec');
 
 			if (!is_string($token) || !hash_equals($this->createSignalToken($signal), $token)) {
@@ -67,22 +67,29 @@ trait SecuredSignalsTrait
 			$section->set('key', $key);
 		}
 
-		$hash = hash_hmac('sha256', static::class . '|' . $this->getUniqueId() . '|' . $signal, $key, TRUE);
+		$hash = hash_hmac('sha256', static::class . '|' . $this->getUniqueId() . '|' . strtolower($signal), $key, TRUE);
 
 		return rtrim(strtr(base64_encode($hash), '+/', '-_'), '=');
 	}
 
 	/**
-	 * A signal of this component only (`signal!`), not of a child, the parent or the presenter.
+	 * Handlers are methods, PHP resolves `handleDoAction()` also for the signal `doaction`: compare case-insensitively.
+	 */
+	private function isSecuredSignal(string $signal): bool
+	{
+		return in_array(strtolower($signal), array_map('strtolower', $this->getSecuredSignals()), TRUE);
+	}
+
+	/**
+	 * A signal of this component, not of a child (`child:signal`). In a component, every destination is a signal,
+	 * with or without `!`, also in the forms `//signal!`, `signal!?arg=1` and `signal!#fragment` (as Nette parses them).
 	 */
 	private function resolveOwnSignal(string $destination): ?string
 	{
-		$destination = explode('#', $destination, 2)[0];
-
-		if ('!' !== substr($destination, -1) || FALSE !== strpbrk($destination, ':-')) {
+		if (1 !== preg_match('~^(?://)?([^!?#]+)!?(?:\?[^#]*)?(?:#.*)?$~', $destination, $matches) || FALSE !== strpbrk($matches[1], ':-')) {
 			return NULL;
 		}
 
-		return rtrim($destination, '!');
+		return $matches[1];
 	}
 }
