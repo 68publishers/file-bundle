@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SixtyEightPublishers\FileBundle\Tests\Control\DropZone;
 
 use Tester\Assert;
+use LogicException;
 use ReflectionMethod;
 use Nette\Http\Request;
 use Nette\Http\Session;
@@ -16,6 +17,7 @@ use Nette\Application\UI\Presenter;
 use Nette\Application\BadRequestException;
 use Nette\Application\UI\BadSignalException;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use SixtyEightPublishers\FileBundle\Event\FileUploadEvent;
 use SixtyEightPublishers\FileBundle\Event\UploadErrorEvent;
 use SixtyEightPublishers\FileBundle\Exception\UploadException;
 use SixtyEightPublishers\FileBundle\Event\UploadCompletedEvent;
@@ -158,4 +160,77 @@ test('The token is added to the arguments of links to secured signals', static f
 	# not secured and not own signals are kept as they are
 	Assert::same(['render!?a=1', ['b' => 2]], $add('render!?a=1', ['b' => 2]));
 	Assert::same(['child:completed!', []], $add('child:completed!'));
+});
+
+/**
+ * Uploads the files (name => content) to a drop zone with the accepted files, returns the names of the accepted uploads.
+ *
+ * @param array<string, string> $files
+ * @param string[]              $accepted
+ *
+ * @return string[]
+ */
+function acceptedUploads(array $files, array $accepted, bool $strictExtensions = FALSE): array
+{
+	$acceptedNames = [];
+
+	foreach ($files as $name => $content) {
+		$file = tempnam(TEMP_PATH, 'upload');
+		file_put_contents($file, $content);
+
+		$dispatcher = new EventDispatcher();
+		$dispatcher->addListener(FileUploadEvent::NAME, static function (FileUploadEvent $event) use (&$acceptedNames): void {
+			$acceptedNames[] = $event->getFileUpload()->getUntrustedName();
+		});
+
+		$upload = new FileUpload(['name' => $name, 'size' => strlen($content), 'tmp_name' => $file, 'error' => UPLOAD_ERR_OK]);
+		$control = createControl($dispatcher, ['file' => $upload]);
+		$control->setAccepted($accepted);
+		$control->setStrictExtensions($strictExtensions);
+		$control->handleUpload();
+	}
+
+	return $acceptedNames;
+}
+
+const PDF = "%PDF-1.4\n%%EOF\n";
+const PNG = "\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\rIDATx\x9cc\xf8\x0f\0\0\x01\x01\0\x05\x18\xd8N\0\0\0\0IEND\xaeB`\x82";
+
+test('MIME types with dots and spaces around the items are accepted files', static function (): void {
+	$control = createControl(new EventDispatcher());
+	$control->addSetting('acceptedFiles', 'application/pdf, application/vnd.openxmlformats-officedocument.wordprocessingml.document ,.docx');
+
+	Assert::same(
+		['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+		(fn (): array => $this->acceptedMimeTypes)->call($control),
+	);
+	Assert::same(['.docx'], (fn (): array => $this->acceptedExtensions)->call($control));
+});
+
+test('Extensions are compared case-insensitively', static function (): void {
+	Assert::same(['IMG_0001.PDF', 'scan.Pdf'], acceptedUploads(['IMG_0001.PDF' => "\0", 'scan.Pdf' => "\0", 'x.html' => "\0"], ['.pdf']));
+	Assert::same(['photo.png'], acceptedUploads(['photo.png' => "\0"], ['.PNG']));
+});
+
+test('MIME types with a wildcard accept the detected type', static function (): void {
+	Assert::same(['photo.png'], acceptedUploads(['photo.png' => PNG, 'document.pdf' => PDF], ['image/*']));
+	Assert::same(['photo.png', 'document.pdf'], acceptedUploads(['photo.png' => PNG, 'document.pdf' => PDF], ['*/*']));
+	Assert::same(['document.pdf'], acceptedUploads(['document.pdf' => PDF], ['APPLICATION/PDF']));
+});
+
+test('A polyglot file passes by the detected MIME type, the strict mode accepts the extension only', static function (): void {
+	$files = ['document.pdf' => PDF, 'poly.html' => PDF . '<script>alert(1)</script>', 'scan.PDF' => PDF];
+
+	Assert::same(['document.pdf', 'poly.html', 'scan.PDF'], acceptedUploads($files, ['application/pdf', '.pdf']));
+	Assert::same(['document.pdf', 'scan.PDF'], acceptedUploads($files, ['application/pdf', '.pdf'], TRUE));
+	# without accepted files every upload is accepted, also in the strict mode
+	Assert::same(['document.pdf', 'poly.html', 'scan.PDF'], acceptedUploads($files, [], TRUE));
+});
+
+test('The strict mode without accepted extensions is a misconfiguration', static function (): void {
+	Assert::exception(
+		static fn () => acceptedUploads(['document.pdf' => PDF], ['application/pdf'], TRUE),
+		LogicException::class,
+		'The strict mode accepts uploads by their extensions%a%',
+	);
 });

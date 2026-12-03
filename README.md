@@ -41,9 +41,24 @@ extensions:
         readonly:
             extends: default # inherits all options of the file manager `default`, lists (actions, manipulators...) are merged
             max_allowed_files: 1
+        documents:
+            dropzone:
+                settings:
+                    acceptedFiles: [application/pdf, .pdf, .docx] # Dropzone settings, MIME types (also `image/*`) and extensions
+                strict_extensions: true # the server accepts an upload by its extension only, see below
 ```
 
 The extended file manager must be defined in the same configuration file.
+
+### Accepted files
+
+`acceptedFiles` restricts the files in the browser (Dropzone) and on the server: an upload is accepted if its MIME type
+(detected from the content of the file) or the extension of its name is accepted. Extensions and MIME types are compared case-insensitively.
+
+The file is saved with the extension of its name and a web server usually serves the file by the extension.
+A polyglot file, e.g. a PDF with a script named `x.html`, is detected as `application/pdf` and passes the accepted MIME type.
+If the files are served from the domain of the application, enable `strict_extensions`: the server then accepts an upload
+by the extension of its name only (the accepted MIME types are used by Dropzone in the browser) and the accepted extensions must be listed.
 
 ## Upgrade
 

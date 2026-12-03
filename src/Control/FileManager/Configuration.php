@@ -64,6 +64,8 @@ final class Configuration
 				'content_html' => Expect::array([]),
 				'settings' => Expect::array([]),
 				'extensions' => Expect::array([]),
+				# accept uploads by the extension of the name only, see DropZoneControl::setStrictExtensions()
+				'strict_extensions' => Expect::bool(FALSE),
 			])->castTo('array'),
 		];
 

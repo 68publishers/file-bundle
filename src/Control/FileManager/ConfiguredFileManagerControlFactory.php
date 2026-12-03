@@ -105,6 +105,8 @@ final class ConfiguredFileManagerControlFactory
 				$control->addSetting((string) $key, $value);
 			}
 
+			$control->setStrictExtensions($config->get('dropzone.strict_extensions'));
+
 			foreach ($config->get('dropzone.extensions') as $key => $value) {
 				if (!is_array($value)) {
 					$key = $value;
