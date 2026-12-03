@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SixtyEightPublishers\FileBundle\Control\DropZone;
 
+use LogicException;
 use Nette\Utils\Json;
 use Nette\Http\IRequest;
 use Nette\HtmlStringable;
@@ -45,6 +46,9 @@ final class DropZoneControl extends Control implements TranslatorAwareInterface,
 
 	/** @var string[]  */
 	private $acceptedExtensions = [];
+
+	/** @var bool */
+	private $strictExtensions = FALSE;
 
 	/** @var NULL|string */
 	private $dropZoneId;
@@ -198,7 +202,11 @@ final class DropZoneControl extends Control implements TranslatorAwareInterface,
 		$this->acceptedExtensions = $this->acceptedMimeTypes = [];
 
 		foreach ($accepted as $accept) {
-			if (preg_match('~^[-\w\+\*]+/[-\w\+\*]+$~', $accept)) {
+			# Dropzone trims the items of `acceptedFiles` too
+			$accept = trim((string) $accept);
+
+			# MIME types like application/vnd.openxmlformats-officedocument.wordprocessingml.document contain dots
+			if (preg_match('~^[-\w.+*]+/[-\w.+*]+$~', $accept)) {
 				$this->acceptedMimeTypes[] = $accept;
 			} elseif (preg_match('~^\.[\w\.]+$~', $accept)) {
 				$this->acceptedExtensions[] = $accept;
@@ -211,6 +219,23 @@ final class DropZoneControl extends Control implements TranslatorAwareInterface,
 		}
 
 		$this->settings['acceptedFiles'] = implode(',', $accepted);
+
+		return $this;
+	}
+
+	/**
+	 * In the strict mode, the server accepts an upload by the extension of its name only, the accepted MIME types
+	 * are used by Dropzone in the browser. The file is saved with the extension of its name and a web server usually
+	 * serves it by the extension: a polyglot file (e.g. `%PDF…<script>` detected as `application/pdf`) named `x.html`
+	 * passes the accepted MIME type `application/pdf`, but not the strict mode with the accepted extension `.pdf`.
+	 *
+	 * @param bool $strictExtensions
+	 *
+	 * @return \SixtyEightPublishers\FileBundle\Control\DropZone\DropZoneControl
+	 */
+	public function setStrictExtensions(bool $strictExtensions): self
+	{
+		$this->strictExtensions = $strictExtensions;
 
 		return $this;
 	}
@@ -251,21 +276,28 @@ final class DropZoneControl extends Control implements TranslatorAwareInterface,
 			return TRUE;
 		}
 
-		if (is_string($mime = $upload->getContentType())) {
-			[ $mimeStart, $mimeEnd ] = explode('/', $mime);
-			$acceptedForms = [ $mime, '*/' . $mimeStart, $mimeEnd . '/*' ];
+		if ($this->strictExtensions && empty($this->acceptedExtensions)) {
+			# a misconfiguration, not an upload error (ExceptionInterface would be reported as a refused file)
+			throw new LogicException('The strict mode accepts uploads by their extensions, add the accepted extensions to the accepted files.');
+		}
+
+		# the type detected from the content of the file (finfo), MIME types are case-insensitive
+		if (!$this->strictExtensions && is_string($mime = $upload->getContentType())) {
+			$mime = strtolower($mime);
+			$acceptedForms = [ $mime, strtok($mime, '/') . '/*', '*/*' ];
 
 			foreach ($this->acceptedMimeTypes as $acceptedMimeType) {
-				if (in_array($acceptedMimeType, $acceptedForms, TRUE)) {
+				if (in_array(strtolower($acceptedMimeType), $acceptedForms, TRUE)) {
 					return TRUE;
 				}
 			}
 		}
 
-		$name = $upload->getUntrustedName();
+		# case-insensitive like Dropzone, e.g. IMG_0001.JPG and `.jpg`
+		$name = strtolower($upload->getUntrustedName());
 
 		foreach ($this->acceptedExtensions as $acceptedExtension) {
-			if (str_ends_with($name, $acceptedExtension)) {
+			if (str_ends_with($name, strtolower($acceptedExtension))) {
 				return TRUE;
 			}
 		}

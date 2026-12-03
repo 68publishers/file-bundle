@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-03
+
+### Added
+
+- Added the option `dropzone.strict_extensions` of the file managers (`DropZoneControl::setStrictExtensions()`, default `false`). In the strict mode, the server accepts an upload by the extension of its name only, the accepted MIME types are used by Dropzone in the browser. A polyglot file (e.g. `%PDF…<script>` detected as `application/pdf`) named `x.html` passes the accepted MIME type `application/pdf` and is saved as `x.html`, the strict mode with the accepted extension `.pdf` refuses it. The strict mode without accepted extensions throws `LogicException` on upload.
+
+### Fixed
+
+- `acceptedFiles` accepts MIME types with dots (e.g. `application/vnd.openxmlformats-officedocument.wordprocessingml.document`), they threw `InvalidArgumentException`. Spaces around the items are trimmed like in Dropzone.
+- The server compares the accepted extensions case-insensitively like Dropzone, `IMG_0001.JPG` is accepted by `.jpg`.
+- The server accepts MIME types with a wildcard (`image/*`, `*/*`) like Dropzone, it compared them with the forms `*/image` and `jpeg/*`. MIME types are compared case-insensitively.
+
 ## [0.6.1] - 2026-12-02
 
 ### Security
@@ -127,7 +139,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration of `image-storage` in version `^0.5`.
 - Nette 3.
 
-[Unreleased]: https://github.com/68publishers/file-bundle/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/68publishers/file-bundle/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/68publishers/file-bundle/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/68publishers/file-bundle/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/68publishers/file-bundle/compare/v0.5.7...v0.6.0
 [0.5.7]: https://github.com/68publishers/file-bundle/compare/v0.5.6...v0.5.7
