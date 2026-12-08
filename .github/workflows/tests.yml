@@ -42,3 +42,6 @@ jobs:
 
       - name: Run tests
         run: vendor/bin/tester -C -s ./tests
+        env:
+          # the lowest dependencies (e.g. ramsey/uuid 4.0, doctrine/collections) raise deprecations on new PHP versions, as in `composer tests:lowest`
+          TESTS_IGNORE_DEPRECATIONS: ${{ matrix.dependencies == 'lowest' && '1' || '' }}
