@@ -5,6 +5,13 @@ message:
 	dict_response_error: 'File {{fileName}} failed to upload.'
 	dict_max_files_exceeded: 'File {{fileName}} failed to upload because the maximum number of photos has been exceeded.'
 
+	# image-storage limits (uploads and all actions)
+	image_limit_exceeded:
+		max_width: 'Image is %actual% pixels wide, the maximum is %allowed% pixels.'
+		max_height: 'Image is %actual% pixels tall, the maximum is %allowed% pixels.'
+		max_frames: 'Image has %actual% frames, the maximum is %allowed%.'
+		max_pixels: 'Image has %actual% pixels in total, the maximum is %allowed%.'
+
 	# messages from NotificationEventSubscriber
 	upload_completed: '''
 		{1} File was uploaded.

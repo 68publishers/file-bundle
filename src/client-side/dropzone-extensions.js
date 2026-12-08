@@ -70,10 +70,30 @@
 			Toastr = window.toastr;
 		}
 
-		args.dropzone.on('error', function (file, payload) {
-			if ('string' === typeof payload) {
-				Toastr.error(payload.replace('{{fileName}}', '<strong>' + file.name + '</strong>'));
+		/**
+		 * Toastr renders messages as HTML, the file name and the message (e.g. a server response) are shown as text.
+		 *
+		 * @param {*} value
+		 * @return {string}
+		 */
+		function escapeHtml(value) {
+			return String(value).replace(/[&<>"']/g, function (char) {
+				return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char];
+			});
+		}
+
+		args.dropzone.on('error', function (file, payload, xhr) {
+			if ('string' !== typeof payload) {
+				return;
 			}
+
+			// a body of an error response that is not a short text (e.g. an HTML page of a proxy) is replaced by the generic message
+			if (xhr && (/<[a-z!?\/]/i.test(payload) || 300 < payload.length)) {
+				payload = String(args.dropzone.options.dictResponseError).split('{{statusCode}}').join(String(xhr.status));
+			}
+
+			// split/join, a replacement string of String.replace() would interpret "$&" etc. in the name
+			Toastr.error(escapeHtml(payload).split('{{fileName}}').join('<strong>' + escapeHtml(file.name) + '</strong>'));
 		});
 	});
 

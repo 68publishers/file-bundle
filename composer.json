@@ -34,7 +34,7 @@
 		"symfony/event-dispatcher": "^6.4.3 || ^7.0 || ^8.0"
 	},
 	"require-dev": {
-		"68publishers/image-storage": "^2.0",
+		"68publishers/image-storage": "^2.1",
 		"68publishers/notification-bundle": "^0.4",
 		"doctrine/annotations": "^1.13 || ^2.0",
 		"friendsofphp/php-cs-fixer": "^3.75",
