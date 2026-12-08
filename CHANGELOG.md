@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-08
+
+### Added
+
+- Images refused by the limits of `68publishers/image-storage` (`ImageLimitExceededException`, image-storage 2.1+: maximal width, height, frames and pixels) are reported with a translated message instead of the generic one, for uploads and all actions including custom ones (one message `message.image_limit_exceeded.<limit>` with `%actual%` and `%allowed%`, `cs` and `en`). Manipulators convert the exception in `AbstractManipulator::manipulate()`, `NotificationEventSubscriber` doesn't prefix the key of the limits with `upload_error`/`action_error.<action>`.
+
+### Changed
+
+- The `toastr_error` Dropzone extension shows file names and upload error messages as text, HTML in them is escaped (the file name stays in `<strong>`). Custom translations of the `dict_*` messages (`dictFileTooBig` etc.) are shown as text, HTML in them is escaped.
+- The `toastr_error` Dropzone extension shows the generic `dict_response_error` message (with `{{statusCode}}`) instead of a body of an error response that is an HTML page (e.g. of a proxy) or a text longer than 300 characters.
+
+### Fixed
+
+- An error during the upload that replaces the oldest file (`setDeleteExistingFileIfMaxAllowedReached()`) is thrown as `FileManipulationException` (the drop zone reports it as a refused upload), the original error was thrown as it was.
+
 ## [0.6.2] - 2026-12-03
 
 ### Added
@@ -139,7 +154,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration of `image-storage` in version `^0.5`.
 - Nette 3.
 
-[Unreleased]: https://github.com/68publishers/file-bundle/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/68publishers/file-bundle/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/68publishers/file-bundle/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/68publishers/file-bundle/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/68publishers/file-bundle/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/68publishers/file-bundle/compare/v0.5.7...v0.6.0

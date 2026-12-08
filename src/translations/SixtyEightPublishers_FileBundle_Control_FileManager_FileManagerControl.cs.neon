@@ -5,6 +5,13 @@ message:
 	dict_response_error: 'Soubor {{fileName}} se nepodařilo nahrát.'
 	dict_max_files_exceeded: 'Soubor {{fileName}} se nepodařilo nahrát, jelikož byl překročen maximální počet fotografií.'
 
+	# image-storage limits (uploads and all actions)
+	image_limit_exceeded:
+		max_width: 'Obrázek má šířku %actual% pixelů, maximální šířka je %allowed% pixelů.'
+		max_height: 'Obrázek má výšku %actual% pixelů, maximální výška je %allowed% pixelů.'
+		max_frames: 'Obrázek má %actual% snímků, maximum je %allowed%.'
+		max_pixels: 'Obrázek má celkem %actual% pixelů, maximum je %allowed%.'
+
 	# messages from NotificationEventSubscriber
 	upload_completed: '''
 		{1} Soubor byl nahrán.

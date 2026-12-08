@@ -411,7 +411,7 @@ final class FileManagerControl extends Control implements TranslatorAwareInterfa
 				return;
 			}
 
-			FileManipulationException::error('upload new and delete existing', 0, $context->getError());
+			throw FileManipulationException::error('upload new and delete existing', 0, $context->getError());
 		});
 
 		return $transaction

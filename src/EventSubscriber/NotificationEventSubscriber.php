@@ -263,7 +263,14 @@ final class NotificationEventSubscriber implements EventSubscriberInterface
 			$translatableException = $e instanceof TranslatableException ? $e : $e->getPrevious();
 			assert($translatableException instanceof TranslatableException);
 
-			return $notifier->error($messageBase . '.' . $translatableException->getMessage(), $translatableException->getArgs());
+			$message = $translatableException->getMessage();
+
+			# the limits of image-storage have one message for uploads and all actions, custom actions included
+			if (!str_starts_with($message, 'image_limit_exceeded.')) {
+				$message = $messageBase . '.' . $message;
+			}
+
+			return $notifier->error($message, $translatableException->getArgs());
 		}
 
 		return $notifier->error($messageBase . '.default', [
